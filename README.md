@@ -1,4 +1,4 @@
-# mcp-sql-agent-rl
+# Reinforcement learning for an MCP SQL agent
 
 A complete reinforcement-learning loop for a tool-calling agent: an MCP server
 over a real SQLite database, training questions generated from the tool schemas,
@@ -65,35 +65,7 @@ for that second rung to be reachable is what the entropy bonus is for.
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    subgraph Backend["Environment"]
-      DB[("company.db<br/>departments / employees / projects")]
-      T["agent/tools.py<br/>list_tables · describe_table · run_query"]
-      S["mcp_server.py<br/>FastMCP, port 8000"]
-      DB --- T
-      T --- S
-    end
-
-    T -->|"tool schemas"| G["agent/scenarios.py<br/>generate curriculum<br/>+ reference SQL"]
-    G -->|"scenario"| R
-
-    subgraph Loop["Training step"]
-      R["agent/rollout.py<br/>run the agent N times"]
-      R -->|"tool calls"| T
-      T -->|"rows / errors"| R
-      R --> W["agent/writer.py<br/>SQL only as good as<br/>the schema seen so far"]
-      W --> R
-      R -->|"N Trajectories"| J["agent/ruler.py<br/>rank best to worst"]
-      J -->|"scores in 0..1"| A["agent/grpo.py<br/>A = (r - mean) / std"]
-      A -->|"gradient + entropy bonus"| P["agent/policy.py<br/>LinearPolicy weights"]
-      P -->|"improved policy"| R
-    end
-
-    G -.->|"ground truth<br/>(offline judge only)"| J
-    P --> C["checkpoints/policy.json"]
-    R -.-> M["accuracy · schema-first · turns"]
-```
+![Reinforcement learning for an MCP SQL agent · Architecture and data flow](docs/architecture.svg)
 
 ## Code map
 
@@ -134,7 +106,7 @@ the same reason.
 python -m venv .venv && source .venv/bin/activate
 python db/build.py     # creates db/company.db
 python train.py        # ~1 second, no GPU, no API key
-pytest -q              # add -m "not slow" to skip the full training test
+python -m pytest -q              # add -m "not slow" to skip the full training test
 ```
 
 `train.py` prints the before/after comparison, the learned action preferences,
@@ -159,7 +131,7 @@ pieces.
 ### Running the MCP server
 
 ```bash
-pip install fastmcp
+python -m pip install fastmcp
 python mcp_server.py          # http://127.0.0.1:8000/mcp
 ```
 
